@@ -1,0 +1,113 @@
+// Add these lines BEFORE the server.listen() call at the end of server.js
+
+// ===== CAMERA SERVICE =====
+const CameraService = require('./camera-service');
+const cameraService = new CameraService();
+cameraService.initialize().then(() => {
+  console.log('Camera service initialized');
+  if (cameraService.getConfig().enabled && cameraService.getConfig().detectAnimals) {
+    cameraService.startDetection();
+  }
+}).catch(console.error);
+
+app.get('/api/camera/config', (req, res) => res.json(cameraService.getConfig()));
+app.post('/api/camera/config', (req, res) => {
+  cameraService.updateConfig(req.body);
+  res.json({ success: true, config: cameraService.getConfig() });
+});
+app.get('/api/camera/notifications', (req, res) => res.json({ notifications: cameraService.getNotifications() }));
+app.post('/api/camera/notifications/clear', (req, res) => {
+  cameraService.clearNotifications();
+  res.json({ success: true });
+});
+app.get('/api/camera/live', async (req, res) => {
+  const snapshot = await cameraService.getSnapshot();
+  if (snapshot) {
+    res.set('Content-Type', 'image/jpeg');
+    res.send(snapshot);
+  } else {
+    res.status(404).json({ error: 'Camera unavailable' });
+  }
+});
+
+// ===== NEWS READER =====
+const cheerio = require('cheerio');
+app.get('/api/news/article', async (req, res) => {
+  try {
+    const url = req.query.url;
+    if (!url) return res.json({ error: 'URL required' });
+    const response = await axios.get(url, { timeout: 10000, maxRedirects: 5 });
+    const $ = cheerio.load(response.data);
+    .remove();
+    let content = .text() || .text() || .text() || .text();
+    content = content.replace(/\s+/g, ' ').trim().substring(0, 5000);
+    const title = .text() || .first().text();
+    res.json({ title: title.trim(), content: content, url: url });
+  } catch (e) {
+    res.json({ error: 'Failed to fetch article', message: e.message });
+  }
+});
+
+// ===== STOCKS =====
+const yahooFinance = require('yahoo-finance2').default;
+app.get('/api/stocks/quote', async (req, res) => {
+  try {
+    const symbol = req.query.symbol || 'AAPL';
+    const quote = await yahooFinance.quote(symbol);
+    res.json({
+      symbol: quote.symbol,
+      name: quote.shortName || quote.longName,
+      price: quote.regularMarketPrice,
+      change: quote.regularMarketChange,
+      changePercent: quote.regularMarketChangePercent,
+      dayHigh: quote.regularMarketDayHigh,
+      dayLow: quote.regularMarketDayLow
+    });
+  } catch (e) {
+    res.json({ error: 'Failed to fetch stock', message: e.message });
+  }
+});
+
+app.get('/api/stocks/portfolio', async (req, res) => {
+  try {
+    const portfolioPath = '/home/invertercompany/smart-home-dashboard/portfolio.json';
+    let portfolio = { stocks: ['AAPL', 'GOOGL', 'MSFT', 'TSLA'] };
+    if (fs.existsSync(portfolioPath)) {
+      portfolio = JSON.parse(fs.readFileSync(portfolioPath, 'utf8'));
+    } else {
+      fs.writeFileSync(portfolioPath, JSON.stringify(portfolio, null, 2));
+    }
+    const quotes = await Promise.all(
+      portfolio.stocks.map(async (symbol) => {
+        try {
+          const quote = await yahooFinance.quote(symbol);
+          return {
+            symbol: quote.symbol,
+            name: quote.shortName || quote.longName,
+            price: quote.regularMarketPrice,
+            change: quote.regularMarketChange,
+            changePercent: quote.regularMarketChangePercent
+          };
+        } catch (e) {
+          return { symbol, error: e.message };
+        }
+      })
+    );
+    res.json({ portfolio: quotes });
+  } catch (e) {
+    res.json({ error: 'Failed to fetch portfolio', message: e.message });
+  }
+});
+
+app.post('/api/stocks/portfolio', (req, res) => {
+  try {
+    const portfolioPath = '/home/invertercompany/smart-home-dashboard/portfolio.json';
+    const portfolio = { stocks: req.body.stocks || [] };
+    fs.writeFileSync(portfolioPath, JSON.stringify(portfolio, null, 2));
+    res.json({ success: true, portfolio });
+  } catch (e) {
+    res.json({ error: 'Failed to save portfolio', message: e.message });
+  }
+});
+
+console.log('Camera AI, news reader, and stocks enabled');

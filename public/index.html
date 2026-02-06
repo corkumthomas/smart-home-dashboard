@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Home Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="clock" class="clock"></div>
+    <button id="sleep-btn" class="sleep-btn" onclick="toggleSleep()">💤</button>
+    <div id="wake-overlay" class="wake-overlay" onclick="toggleSleep()">
+        <div class="sleep-weather">
+            <div id="sleep-time" class="sleep-time"></div>
+            <div id="sleep-temp" class="sleep-temp"></div>
+            <div id="sleep-condition" class="sleep-condition"></div>
+            <div id="sleep-sun-times" class="sleep-sun-times"></div>
+        </div>
+        <div class="sleep-tap-hint">Tap to wake</div>
+    </div>
+    
+    <div class="container" id="main-container">
+        <div class="tabs">
+            <button class="tab-btn" data-tab="camera">📷</button>
+            <button class="tab-btn active" data-tab="devices">💡</button>
+            <button class="tab-btn" data-tab="weather">🌤️</button>
+            <button class="tab-btn" data-tab="stocks">📈</button>
+            <button class="tab-btn" data-tab="news">📰</button>
+            <button class="tab-btn" data-tab="notifications">🔔</button>
+        </div>
+
+        <div id="camera-tab" class="tab-content">
+            <div class="camera-container">
+                <div class="video-wrapper">
+                    <img id="camera-feed" src="" alt="Camera">
+                    <div id="camera-status" class="status-indicator">
+                        <div class="pulse"></div>
+                        <span id="camera-status-text">Setup Required</span>
+                    </div>
+                    <button id="refresh-camera" class="refresh-btn">🔄 Refresh</button>
+                    <div id="camera-message" class="camera-message">C310 camera setup required - see SETUP_GUIDE.md</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="devices-tab" class="tab-content active">
+            <div class="devices-container">
+                <div id="devices-grid" class="devices-grid-compact"></div>
+            </div>
+        </div>
+
+        <div id="weather-tab" class="tab-content">
+            <div class="weather-container">
+                <div id="weather-current" class="weather-current">
+                    <div class="loading"><div class="loading-spinner"></div>Loading...</div>
+                </div>
+                <div id="weather-forecast" class="weather-forecast"></div>
+            </div>
+        </div>
+
+        <div id="stocks-tab" class="tab-content">
+            <div class="stocks-container">
+                <div id="stocks-portfolio" class="stocks-portfolio">
+                    <div class="loading"><div class="loading-spinner"></div>Loading stocks...</div>
+                </div>
+                <div class="stocks-search">
+                    <input type="text" id="stock-search" placeholder="Add stock symbol (e.g., AAPL)" class="stock-input">
+                    <button onclick="addStock()" class="stock-add-btn">+ Add</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="news-tab" class="tab-content">
+            <div class="news-container">
+                <div id="news-feed" class="news-feed">
+                    <div class="loading"><div class="loading-spinner"></div>Loading...</div>
+                </div>
+            </div>
+            <div id="news-reader" class="news-reader" style="display:none;">
+                <button class="reader-back" onclick="closeReader()">← Back to News</button>
+                <div id="reader-content" class="reader-content"></div>
+            </div>
+        </div>
+
+        <div id="notifications-tab" class="tab-content">
+            <div class="notifications-container">
+                <div class="notifications-header">
+                    <h3>Animal Detections</h3>
+                    <button onclick="clearNotifications()" class="clear-btn">Clear All</button>
+                </div>
+                <div id="notifications-list" class="notifications-list">
+                    <div class="empty-state">No notifications yet</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

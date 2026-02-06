@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+
+# Configuration files with sensitive data
+camera-config.json
+location-config.json
+portfolio.json
+
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+
+# Backups
+*.backup
+*-working.js
+add-features.js
+
+# Environment variables
+.env
+.env.local
