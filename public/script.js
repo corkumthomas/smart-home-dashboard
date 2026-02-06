@@ -514,3 +514,26 @@ originalTabBtns.forEach(btn => {
     });
 });
 
+
+// ===== REMOTE SLEEP CONTROL =====
+let remoteSleepCheckInterval = null;
+
+function checkRemoteSleepState() {
+  fetch('/api/display/status')
+    .then(r => r.json())
+    .then(d => {
+      if (d.sleeping && !isSleeping) {
+        // Remote sleep command received
+        toggleSleep();
+      } else if (!d.sleeping && isSleeping) {
+        // Remote wake command received
+        toggleSleep();
+      }
+    })
+    .catch(e => console.error('Remote sleep check error:', e));
+}
+
+// Check for remote sleep commands every 2 seconds
+remoteSleepCheckInterval = setInterval(checkRemoteSleepState, 2000);
+
+console.log('Remote sleep control listener started');

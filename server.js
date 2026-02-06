@@ -336,33 +336,6 @@ setInterval(async () => {
 
 
 // ===== CAMERA SERVICE =====
-// const CameraService = require('./camera-service');
-const cameraService = new CameraService();
-// cameraService.initialize().then(() => {
-  console.log('Camera service initialized');
-  if (cameraService.getConfig().enabled && cameraService.getConfig().detectAnimals) {
-    cameraService.startDetection();
-  }
-}).catch(console.error);
-
-app.get('/api/camera/config', (req, res) => res.json(cameraService.getConfig()));
-app.post('/api/camera/config', (req, res) => {
-  cameraService.updateConfig(req.body);
-  res.json({ success: true, config: cameraService.getConfig() });
-});
-app.get('/api/camera/notifications', (req, res) => res.json({ notifications: cameraService.getNotifications() }));
-app.get('/api/camera/live', async (req, res) => {
-  const snapshot = await cameraService.getSnapshot();
-  if (snapshot) {
-    res.set('Content-Type', 'image/jpeg');
-    res.send(snapshot);
-  } else {
-    res.status(404).json({ error: 'Camera unavailable' });
-  }
-});
-
-// ===== NEWS READER =====
-const cheerio = require('cheerio');
 app.get('/api/news/article', async (req, res) => {
   try {
     const url = req.query.url;
@@ -380,7 +353,7 @@ app.get('/api/news/article', async (req, res) => {
 });
 
 // ===== STOCKS =====
-const yahooFinance = require('yahoo-finance2').default;
+const yahooFinance = require('yahoo-finance2');
 app.get('/api/stocks/quote', async (req, res) => {
   try {
     const symbol = req.query.symbol || 'AAPL';
@@ -447,3 +420,24 @@ server.listen(PORT, '0.0.0.0', () => {
   discoverDevices();
   getDeviceStates().then(d => console.log('Found', d.length, 'devices'));
 });
+
+// ===== REMOTE SLEEP CONTROL =====
+let displaySleepState = { sleeping: false, timestamp: null };
+
+app.get('/api/display/sleep', (req, res) => {
+  displaySleepState.sleeping = true;
+  displaySleepState.timestamp = new Date().toISOString();
+  res.json({ success: true, state: 'sleeping' });
+});
+
+app.get('/api/display/wake', (req, res) => {
+  displaySleepState.sleeping = false;
+  displaySleepState.timestamp = new Date().toISOString();
+  res.json({ success: true, state: 'awake' });
+});
+
+app.get('/api/display/status', (req, res) => {
+  res.json(displaySleepState);
+});
+
+console.log('✅ Remote display sleep control enabled');
