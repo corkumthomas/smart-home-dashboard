@@ -19,6 +19,7 @@
     "express": "^5.2.1",
     "node-fetch": "^2.7.0",
     "node-rtsp-stream": "^0.0.9",
+    "tp-link-tapo-connect": "^2.0.8",
     "tplink-smarthome-api": "^5.0.0",
     "ws": "^8.19.0",
     "yahoo-finance2": "^3.13.0"

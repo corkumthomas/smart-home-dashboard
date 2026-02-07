@@ -232,6 +232,21 @@ async function loadWeather() {
                 sunTimesHtml;
         }
         
+        if (d.hourly) {
+            const icons = { clear: '☀️', clouds: '☁️', rain: '🌧️', drizzle: '🌦️', snow: '❄️', thunderstorm: '⛈️', fog: '🌫️' };
+            document.getElementById('weather-hourly').innerHTML =
+                '<div class="hourly-title">Next 12 Hours</div>' +
+                '<div class="hourly-scroll">' +
+                d.hourly.map(hour =>
+                    '<div class="hourly-item">' +
+                    '<div class="hourly-time">' + hour.time + '</div>' +
+                    '<div class="hourly-icon">' + (icons[hour.condition] || '🌤️') + '</div>' +
+                    '<div class="hourly-temp">' + hour.temp + '°</div>' +
+                    '</div>'
+                ).join('') +
+                '</div>';
+        }
+
         if (d.forecast) {
             const icons = { clear: '☀️', clouds: '☁️', rain: '🌧️', drizzle: '🌦️', snow: '❄️', thunderstorm: '⛈️', fog: '🌫️' };
             document.getElementById('weather-forecast').innerHTML = d.forecast.map(day =>
@@ -537,3 +552,79 @@ function checkRemoteSleepState() {
 remoteSleepCheckInterval = setInterval(checkRemoteSleepState, 2000);
 
 console.log('Remote sleep control listener started');
+
+// ===== CAMERA =====
+let cameraRefreshInterval = null;
+
+async function loadCameraSnapshot() {
+  try {
+    const statusRes = await fetch('/api/camera/status');
+    const status = await statusRes.json();
+    
+    const statusEl = document.getElementById('camera-status-text');
+    const messageEl = document.getElementById('camera-message');
+    
+    if (!status.online) {
+      statusEl.textContent = 'Offline';
+      messageEl.textContent = status.message || 'Camera not reachable';
+      return;
+    }
+    
+    statusEl.textContent = 'Loading...';
+    
+    const snapshotRes = await fetch('/api/camera/snapshot');
+    const data = await snapshotRes.json();
+    
+    if (data.success) {
+      document.getElementById('camera-feed').src = data.snapshot;
+      statusEl.textContent = 'Live';
+      messageEl.textContent = 'Camera connected - Refreshing every second';
+    } else {
+      statusEl.textContent = 'RTSP Disabled';
+      messageEl.textContent = data.message || 'Enable RTSP in Tapo app: Settings > Advanced > Camera Account';
+    }
+  } catch (e) {
+    console.error('Camera error:', e);
+    document.getElementById('camera-status-text').textContent = 'Error';
+    document.getElementById('camera-message').textContent = 'Failed to connect to camera';
+  }
+}
+
+function startCameraRefresh() {
+  loadCameraSnapshot();
+  if (cameraRefreshInterval) clearInterval(cameraRefreshInterval);
+  cameraRefreshInterval = setInterval(loadCameraSnapshot, 1000);
+}
+
+function stopCameraRefresh() {
+  if (cameraRefreshInterval) {
+    clearInterval(cameraRefreshInterval);
+    cameraRefreshInterval = null;
+  }
+}
+
+// Update tab switching to handle camera
+const originalTabSwitching = document.querySelectorAll('.tab-btn');
+originalTabSwitching.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tabName = btn.dataset.tab;
+    
+    if (tabName === 'camera') {
+      startCameraRefresh();
+    } else {
+      stopCameraRefresh();
+    }
+  });
+});
+
+// Manual refresh button
+document.getElementById('refresh-camera')?.addEventListener('click', () => {
+  loadCameraSnapshot();
+});
+
+// Load camera on page load if camera tab is active
+if (document.getElementById('camera-tab').classList.contains('active')) {
+  startCameraRefresh();
+}
+
+console.log('📷 Camera module loaded');

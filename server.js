@@ -4,6 +4,9 @@ const WebSocket = require('ws');
 const axios = require('axios');
 const fs = require('fs');
 const { Client } = require('tplink-smarthome-api');
+const cheerio = require('cheerio');
+const { exec } = require('child_process');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
@@ -225,8 +228,64 @@ app.post('/api/device/:uniqueId/control', async (req, res) => {
   res.json({ success });
 });
 
-app.get('/api/camera/snapshot', (req, res) => {
-  res.json({ success: false, message: 'Battery doorbell unavailable' });
+// Camera configuration
+let cameraConfig = null;
+try {
+  cameraConfig = JSON.parse(fs.readFileSync('./camera-config.json', 'utf8'));
+  console.log('📷 Camera config loaded:', cameraConfig.host);
+} catch (e) {
+  console.log('No camera config found - create camera-config.json to enable');
+}
+
+// Get camera snapshot
+app.get('/api/camera/snapshot', async (req, res) => {
+  if (!cameraConfig) {
+    return res.json({ success: false, message: 'Camera not configured' });
+  }
+
+  const rtspUrl = `rtsp://${cameraConfig.username}:${cameraConfig.password}@${cameraConfig.host}:${cameraConfig.rtspPort}${cameraConfig.streamPath}`;
+  const outputPath = path.join(__dirname, 'public', 'camera-snapshot.jpg');
+
+  exec(`ffmpeg -rtsp_transport tcp -i "${rtspUrl}" -frames:v 1 -y -update 1 "${outputPath}" 2>&1`, (error, stdout, stderr) => {
+    if (error) {
+      console.error('Camera snapshot error:', stderr.substring(0, 500));
+      return res.json({
+        success: false,
+        message: 'Enable RTSP in Tapo app: Settings > Advanced > Camera Account',
+        error: 'Connection failed - RTSP may not be enabled'
+      });
+    }
+    res.json({ success: true, snapshot: '/camera-snapshot.jpg?t=' + Date.now() });
+  });
+});
+
+// Get RTSP stream URL
+app.get('/api/camera/stream-url', (req, res) => {
+  if (!cameraConfig) {
+    return res.json({ success: false, message: 'Camera not configured' });
+  }
+
+  res.json({
+    success: true,
+    streamUrl: `/camera/stream`,
+    snapshotUrl: '/api/camera/snapshot',
+    rtspUrl: `rtsp://${cameraConfig.username}:***@${cameraConfig.host}:${cameraConfig.rtspPort}${cameraConfig.streamPath}`
+  });
+});
+
+// Camera status check
+app.get('/api/camera/status', (req, res) => {
+  if (!cameraConfig) {
+    return res.json({ online: false, message: 'Not configured' });
+  }
+
+  exec(`ping -c 1 -W 2 ${cameraConfig.host}`, (error) => {
+    res.json({
+      online: !error,
+      host: cameraConfig.host,
+      message: error ? 'Camera offline' : 'Camera reachable - Enable RTSP in Tapo app if stream fails'
+    });
+  });
 });
 
 app.get('/api/location', (req, res) => {
@@ -266,7 +325,7 @@ app.post('/api/weather', async (req, res) => {
       console.error('Environment Canada API error:', e.message);
     }
     
-    const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&temperature_unit=celsius&timezone=auto&forecast_days=5`;
+    const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&temperature_unit=celsius&timezone=auto&forecast_days=5&forecast_hours=24`;
     const meteoResponse = await axios.get(meteoUrl);
     const d = meteoResponse.data;
     
@@ -278,6 +337,21 @@ app.post('/api/weather', async (req, res) => {
     const dawnStart = new Date(sunrise.getTime() - 30 * 60000);
     const duskEnd = new Date(sunset.getTime() + 30 * 60000);
     
+    // Get next 12 hours of hourly forecast
+    const hourly = [];
+    const now = new Date();
+    for (let i = 0; i < Math.min(12, d.hourly.time.length); i++) {
+      const hourTime = new Date(d.hourly.time[i]);
+      if (hourTime > now) {
+        hourly.push({
+          time: hourTime.toLocaleTimeString('en-US', { hour: 'numeric' }),
+          temp: Math.round(d.hourly.temperature_2m[i]),
+          condition: mapWeatherCode(d.hourly.weather_code[i])
+        });
+      }
+      if (hourly.length >= 12) break;
+    }
+
     res.json({
       location: stationName,
       tempSource: tempSource,
@@ -292,6 +366,7 @@ app.post('/api/weather', async (req, res) => {
         dawnStart: dawnStart.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
         duskEnd: duskEnd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
       },
+      hourly: hourly,
       forecast: d.daily.time.map((date, i) => ({
         date: new Date(date).toLocaleDateString('en-US', { weekday: 'short' }),
         high: d.daily.temperature_2m_max[i],
@@ -315,7 +390,8 @@ app.get('/api/news', async (req, res) => {
         articles.push({
           title: story.data.title,
           source: 'Hacker News',
-          time: new Date(story.data.time * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+          time: new Date(story.data.time * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+          url: story.data.url || `https://news.ycombinator.com/item?id=${id}`
         });
       } catch (e) {}
     }
@@ -353,7 +429,9 @@ app.get('/api/news/article', async (req, res) => {
 });
 
 // ===== STOCKS =====
-const yahooFinance = require('yahoo-finance2');
+const YahooFinance = require('yahoo-finance2').default;
+const yahooFinance = new YahooFinance();
+
 app.get('/api/stocks/quote', async (req, res) => {
   try {
     const symbol = req.query.symbol || 'AAPL';

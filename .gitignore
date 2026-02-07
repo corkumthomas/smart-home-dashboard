@@ -25,3 +25,4 @@ add-features.js
 # Environment variables
 .env
 .env.local
+public/camera-snapshot.jpg
